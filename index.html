@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SIG-3D // RADAR OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --bg-void: #05070e;
+    --chassis-bg: #090d1a;
+    --panel-bg: #0e1428;
+    --panel-inner: #070b16;
+    --rgb-red: #ff1e42;
+    --rgb-blue: #0095ff;
+    --rgb-green: #00ff66;
+    --text-main: #edf2ff;
+    --text-dim: #6e82b0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    background: var(--bg-void);
+    background-image:
+      linear-gradient(rgba(0, 149, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 149, 255, 0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+    color: var(--text-main);
+    font-family: 'Chakra Petch', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    width: 100%;
+    max-width: 365px;
+    height: 100vh;
+    max-height: 740px;
+    background: var(--chassis-bg);
+    border: 2px solid #1c294a;
+    box-shadow:
+      0 0 0 1px #05070e,
+      0 18px 45px rgba(0, 0, 0, 0.9),
+      inset 0 1px 0 rgba(0, 149, 255, 0.35),
+      inset 0 -2px 0 rgba(255, 30, 66, 0.3);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 7px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .app-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.16) 0px,
+      rgba(0, 0, 0, 0.16) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 40;
+  }
+
+  .box-3d {
+    background: linear-gradient(180deg, #111933 0%, #0b1022 100%);
+    border: 1.5px solid #22335e;
+    border-top-color: #365294;
+    border-bottom-color: #060913;
+    box-shadow:
+      0 4px 0 #040710,
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    position: relative;
+  }
+
+  .box-3d::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 7px;
+    height: 7px;
+    background: linear-gradient(225deg, var(--rgb-blue) 45%, transparent 50%);
+    pointer-events: none;
+  }
+
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 8px;
+    background: #0c1224;
+    border: 1.5px solid #243663;
+    border-bottom: 2px solid #0095ff;
+    box-shadow: 0 3px 0 #04060d;
+  }
+
+  .brand-block {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .brand-cube {
+    width: 18px;
+    height: 18px;
+    background: linear-gradient(135deg, var(--rgb-red), var(--rgb-blue), var(--rgb-green));
+    border: 1px solid #fff;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 0 8px rgba(0, 149, 255, 0.6);
+  }
+
+  .brand-cube span {
+    width: 6px;
+    height: 6px;
+    background: #05070e;
+  }
+
+  .brand-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    color: var(--rgb-blue);
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    background: rgba(0, 255, 102, 0.12);
+    border: 1px solid var(--rgb-green);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5px;
+    font-weight: 800;
+    color: var(--rgb-green);
+  }
+
+  .status-dot {
+    width: 5px;
+    height: 5px;
+    background: var(--rgb-green);
+    box-shadow: 0 0 6px var(--rgb-green);
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+
+  .icon-btn {
+    width: 24px;
+    height: 22px;
+    background: #131d3b;
+    border: 1px solid #2e447d;
+    border-bottom: 2px solid #050812;
+    color: #9cb2e6;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .icon-btn:active {
+    transform: translateY(1px);
+  }
+
+  .icon-btn.active {
+    background: rgba(0, 149, 255, 0.2);
+    border-color: var(--rgb-blue);
+    color: #fff;
+    box-shadow: 0 0 8px rgba(0, 149, 255, 0.45);
+  }
+
+  .radar-chamber {
+    padding: 6px;
+    border-color: #294078;
+  }
+
+  .chamber-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5px;
+    color: var(--text-dim);
+  }
+
+  .chamber-top strong {
+    color: var(--rgb-green);
+    font-weight: 700;
+  }
+
+  .radar-viewport {
+    position: relative;
+    width: 100%;
+    height: 196px;
+    background: radial-gradient(circle at center, #0c1733 0%, #050814 85%);
+    border: 2px solid #1b2c54;
+    border-top-color: #070b17;
+    border-left-color: #070b17;
+    box-shadow:
+      inset 0 0 22px rgba(0, 0, 0, 0.95),
+      inset 0 0 10px rgba(0, 149, 255, 0.2);
+    overflow: hidden;
+  }
+
+  #radar-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+
+  #radar-canvas:active {
+    cursor: grabbing;
+  }
+
+  .hud-bracket {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: var(--rgb-red);
+    border-style: solid;
+    pointer-events: none;
+  }
+  .hb-tl { top: 4px; left: 4px; border-width: 2px 0 0 2px; }
+  .hb-tr { top: 4px; right: 4px; border-width: 2px 2px 0 0; border-color: var(--rgb-blue); }
+  .hb-bl { bottom: 4px; left: 4px; border-width: 0 0 2px 2px; border-color: var(--rgb-blue); }
+  .hb-br { bottom: 4px; right: 4px; border-width: 0 2px 2px 0; border-color: var(--rgb-green); }
+
+  .radar-overlay-tl {
+    position: absolute;
+    top: 7px;
+    left: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    line-height: 1.35;
+    color: #9bb3eb;
+    pointer-events: none;
+    background: rgba(5, 8, 18, 0.7);
+    padding: 2px 5px;
+    border-left: 2px solid var(--rgb-red);
+  }
+
+  .radar-overlay-tr {
+    position: absolute;
+    top: 7px;
+    right: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    line-height: 1.35;
+    text-align: right;
+    color: #9bb3eb;
+    pointer-events: none;
+    background: rgba(5, 8, 18, 0.7);
+    padding: 2px 5px;
+    border-right: 2px solid var(--rgb-green);
+  }
+
+  .radar-legend {
+    position: absolute;
+    bottom: 6px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 7.5px;
+    pointer-events: none;
+  }
+
+  .legend-items {
+    display: flex;
+    gap: 8px;
+    background: rgba(5, 8, 18, 0.78);
+    padding: 2px 6px;
+    border: 1px solid #1e2f59;
+  }
+
+  .leg-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 3px;
+    vertical-align: middle;
+  }
+
+  .az-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+    background: #080c1a;
+    border: 1px solid #1d2d57;
+    padding: 3px 6px;
+  }
+
+  .az-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    color: var(--rgb-blue);
+    white-space: nowrap;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: #182547;
+    outline: none;
+    border: 1px solid #283c70;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 10px;
+    background: var(--rgb-green);
+    border: 1px solid #fff;
+    cursor: pointer;
+    box-shadow: 0 0 6px var(--rgb-green);
+  }
+
+  .signal-block {
+    padding: 6px 8px;
+  }
+
+  .signal-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 5px;
+  }
+
+  .dbm-group {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+
+  .dbm-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--rgb-green);
+    text-shadow: 0 0 12px rgba(0, 255, 102, 0.45);
+  }
+
+  .dbm-unit {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9.5px;
+    color: var(--text-dim);
+    font-weight: 700;
+  }
+
+  .quality-badge {
+    padding: 2px 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    border: 1px solid var(--rgb-green);
+    background: rgba(0, 255, 102, 0.14);
+    color: var(--rgb-green);
+  }
+
+  .led-bar {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
+    height: 12px;
+    background: #060914;
+    padding: 2px;
+    border: 1px solid #1b2b52;
+  }
+
+  .led-seg {
+    background: #121b36;
+    border: 1px solid #1b274a;
+    transition: all 0.18s ease;
+  }
+
+  .led-seg.on-red {
+    background: var(--rgb-red);
+    border-color: #ff8599;
+    box-shadow: 0 0 6px var(--rgb-red);
+  }
+
+  .led-seg.on-blue {
+    background: var(--rgb-blue);
+    border-color: #80caff;
+    box-shadow: 0 0 6px var(--rgb-blue);
+  }
+
+  .led-seg.on-green {
+    background: var(--rgb-green);
+    border-color: #99ffc2;
+    box-shadow: 0 0 6px var(--rgb-green);
+  }
+
+  .telemetry-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+
+  .tele-card {
+    padding: 5px 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .tele-card.accent-red { border-left: 3px solid var(--rgb-red); }
+  .tele-card.accent-blue { border-left: 3px solid var(--rgb-blue); }
+  .tele-card.accent-green { border-left: 3px solid var(--rgb-green); }
+
+  .tele-lbl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 7.5px;
+    color: var(--text-dim);
+    letter-spacing: 0.4px;
+  }
+
+  .tele-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: #fff;
+    margin-top: 1px;
+  }
+
+  .tele-ico {
+    width: 18px;
+    height: 18px;
+    display: grid;
+    place-items: center;
+    background: #080d1d;
+    border: 1px solid #1f315e;
+  }
+
+  .scope-box {
+    padding: 4px 6px;
+  }
+
+  .scope-hdr {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 7.5px;
+    color: var(--text-dim);
+    margin-bottom: 3px;
+  }
+
+  #scope-canvas {
+    width: 100%;
+    height: 36px;
+    display: block;
+    background: #060914;
+    border: 1px solid #1b2a50;
+  }
+
+  .tab-panel {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .tab-panel.active {
+    display: flex;
+  }
+
+  .tower-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+  }
+
+  .tower-item {
+    padding: 7px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  .tower-item.locked {
+    border-color: var(--rgb-green);
+    background: linear-gradient(90deg, rgba(0, 255, 102, 0.12), #0b1022);
+  }
+
+  .boost-card {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+
+  .console-log {
+    flex: 1;
+    background: #050812;
+    border: 1px solid #1c2d57;
+    padding: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5px;
+    line-height: 1.45;
+    color: #95addf;
+    overflow-y: auto;
+  }
+
+  .scan-btn {
+    width: 100%;
+    padding: 8px;
+    background: linear-gradient(90deg, #b81430 0%, #0066cc 50%, #00a844 100%);
+    border: 1.5px solid #ffffff;
+    border-bottom: 3px solid #040711;
+    color: #fff;
+    font-family: 'Chakra Petch', sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 0 14px rgba(0, 149, 255, 0.35);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scan-btn:active {
+    transform: translateY(2px);
+    border-bottom-width: 1.5px;
+  }
+
+  .app-dock {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: #070b17;
+    padding: 4px;
+    border: 1.5px solid #20315c;
+    border-top-color: var(--rgb-red);
+  }
+
+  .dock-btn {
+    background: #0e152b;
+    border: 1px solid #1f3059;
+    border-bottom: 2px solid #04060e;
+    color: var(--text-dim);
+    padding: 5px 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .dock-btn.active {
+    background: #142145;
+    color: #fff;
+    border-color: var(--rgb-blue);
+    box-shadow: inset 0 -2px 0 var(--rgb-green);
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <header class="app-header">
+    <div class="brand-block">
+      <div class="brand-cube"><span></span></div>
+      <div>
+        <div class="brand-title">SIG-3D // RADAR OS</div>
+        <div class="brand-sub" id="net-carrier">BAND: 5G-NR / 4G LTE</div>
+      </div>
+    </div>
+    <div class="header-controls">
+      <div class="status-pill"><span class="status-dot"></span>LIVE</div>
+      <button class="icon-btn" id="btn-audio" title="Sonar Ping Audio" onclick="toggleAudio()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path id="audio-wave" d="M15.54 8.46a5 5 0 0 1 0 7.07" opacity="0.3"></path>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-gyro" title="Compass Gyro Sync" onclick="toggleGyro()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="tab-panel active" id="tab-radar">
+    <section class="box-3d radar-chamber">
+      <div class="chamber-top">
+        <span>3D SECTOR RADAR // <strong id="target-lock-name">NODE-ALPHA [N-01]</strong></span>
+        <span id="hdg-readout">HDG 038° NE</span>
+      </div>
+
+      <div class="radar-viewport">
+        <canvas id="radar-canvas"></canvas>
+        <div class="hud-bracket hb-tl"></div>
+        <div class="hud-bracket hb-tr"></div>
+        <div class="hud-bracket hb-bl"></div>
+        <div class="hud-bracket hb-br"></div>
+
+        <div class="radar-overlay-tl">
+          <div>RNG: <strong>2.5 KM</strong></div>
+          <div>GAIN: <strong>+14.2 dBi</strong></div>
+        </div>
+
+        <div class="radar-overlay-tr">
+          <div>NODES: <strong>04 ACTIVE</strong></div>
+          <div id="radar-dist">DIST: <strong>0.68 KM</strong></div>
+        </div>
+
+        <div class="radar-legend">
+          <div class="legend-items">
+            <span><i class="leg-dot" style="background:#ff1e42;box-shadow:0 0 5px #ff1e42;"></i>WEAK</span>
+            <span><i class="leg-dot" style="background:#0095ff;box-shadow:0 0 5px #0095ff;"></i>MID</span>
+            <span><i class="leg-dot" style="background:#00ff66;box-shadow:0 0 5px #00ff66;"></i>LOCK</span>
+          </div>
+          <span style="color:#6e82b0;background:rgba(5,8,18,0.78);padding:2px 5px;border:1px solid #1e2f59;">DRAG 3D</span>
+        </div>
+      </div>
+
+      <div class="az-bar">
+        <span class="az-label">AZIMUTH</span>
+        <input type="range" id="az-slider" min="0" max="360" value="38">
+        <span class="az-label" id="az-val">038°</span>
+      </div>
+    </section>
+
+    <section class="box-3d signal-block">
+      <div class="signal-top">
+        <div class="dbm-group">
+          <span class="dbm-val" id="dbm-num">-68</span>
+          <span class="dbm-unit">dBm // <span id="asu-num">72</span> ASU</span>
+        </div>
+        <div class="quality-badge" id="quality-badge">OPTIMAL LOCK</div>
+      </div>
+      <div class="led-bar" id="led-bar"></div>
+    </section>
+
+    <section class="telemetry-grid">
+      <div class="box-3d tele-card accent-red">
+        <div>
+          <div class="tele-lbl">PING LATENCY</div>
+          <div class="tele-val" id="val-ping">24 ms</div>
+        </div>
+        <div class="tele-ico" style="color:var(--rgb-red);">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+        </div>
+      </div>
+
+      <div class="box-3d tele-card accent-blue">
+        <div>
+          <div class="tele-lbl">DOWNLINK</div>
+          <div class="tele-val" id="val-down">48.5 Mbps</div>
+        </div>
+        <div class="tele-ico" style="color:var(--rgb-blue);">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 3v14m0 0l-5-5m5 5l5-5M5 21h14"></path>
+          </svg>
+        </div>
+      </div>
+
+      <div class="box-3d tele-card accent-green">
+        <div>
+          <div class="tele-lbl">CELL SECTOR</div>
+          <div class="tele-val" id="val-cell">CID-4092</div>
+        </div>
+        <div class="tele-ico" style="color:var(--rgb-green);">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <rect x="3" y="3" width="18" height="18"></rect>
+            <rect x="8" y="8" width="8" height="8"></rect>
+          </svg>
+        </div>
+      </div>
+
+      <div class="box-3d tele-card accent-blue">
+        <div>
+          <div class="tele-lbl">SNR / RSRP</div>
+          <div class="tele-val" id="val-snr">+19.4 dB</div>
+        </div>
+        <div class="tele-ico" style="color:var(--rgb-blue);">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M2 20h20M6 20v-4M10 20v-8M14 20v-12M18 20V4"></path>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="box-3d scope-box">
+      <div class="scope-hdr">
+        <span>RGB CARRIER WAVEFORM</span>
+        <span id="jitter-val" style="color:var(--rgb-green);">JITTER: 1.8ms</span>
+      </div>
+      <canvas id="scope-canvas" width="330" height="36"></canvas>
+    </section>
+
+    <button class="scan-btn" id="btn-scan" onclick="triggerRadarSweep()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="12" x2="19" y2="5"></line>
+      </svg>
+      <span id="scan-btn-txt">INITIATE 3D RADAR SWEEP</span>
+    </button>
+  </main>
+
+  <section class="tab-panel" id="tab-nodes">
+    <div class="box-3d" style="padding:6px 8px; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:10px; font-weight:700; color:var(--rgb-blue);">DETECTED CELL NODES (4)</span>
+      <span style="font-family:'JetBrains Mono'; font-size:8px; color:var(--rgb-green);">TAP TO LOCK</span>
+    </div>
+    <div class="tower-list" id="tower-list"></div>
+    <button class="scan-btn" onclick="switchTab('radar'); triggerRadarSweep();">
+      RETURN TO 3D RADAR VIEW
+    </button>
+  </section>
+
+  <section class="tab-panel" id="tab-boost">
+    <div class="box-3d boost-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1f315e; padding-bottom:4px;">
+        <span style="font-size:10px; font-weight:700; color:var(--rgb-red);">RF CALIBRATION & DIAGNOSTICS</span>
+        <span style="font-family:'JetBrains Mono'; font-size:8px; color:var(--rgb-green);">READY</span>
+      </div>
+      <div class="console-log" id="diag-log">
+        > [SYS] RADAR OS v3.4 INITIALIZED<br>
+        > [RF] 3D PHASED ARRAY GRID ONLINE<br>
+        > [NET] REALTIME TELEMETRY ACTIVE<br>
+        > [TIP] FACE AZIMUTH 038° NE FOR MAX GAIN
+      </div>
+      <button class="scan-btn" onclick="runRecalibration()">
+        RECALIBRATE RF BAND & PING
+      </button>
+    </div>
+  </section>
+
+  <nav class="app-dock">
+    <button class="dock-btn active" id="dock-radar" onclick="switchTab('radar')">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <rect x="3" y="3" width="18" height="18"></rect>
+        <circle cx="12" cy="12" r="4"></circle>
+      </svg>
+      3D RADAR
+    </button>
+    <button class="dock-btn" id="dock-nodes" onclick="switchTab('nodes')">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
+      </svg>
+      NODES [4]
+    </button>
+    <button class="dock-btn" id="dock-boost" onclick="switchTab('boost')">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+      </svg>
+      RF BOOST
+    </button>
+  </nav>
+</div>
+
+<script>
+  const nodesData = [
+    { id: 'NODE-ALPHA [N-01]', cid: 'CID-4092', band: '5G-NR n78', dbm: -66, dist: '0.68 KM', angle: 38, radius: 0.34, color: 0x00ff66, hex: '#00ff66', status: 'LOCKED' },
+    { id: 'NODE-BETA  [E-04]', cid: 'CID-8814', band: '4G LTE B3', dbm: -79, dist: '1.25 KM', angle: 118, radius: 0.56, color: 0x0095ff, hex: '#0095ff', status: 'ACTIVE' },
+    { id: 'NODE-GAMMA [S-09]', cid: 'CID-2107', band: '4G LTE B40', dbm: -92, dist: '1.90 KM', angle: 215, radius: 0.76, color: 0x0095ff, hex: '#0095ff', status: 'STANDBY' },
+    { id: 'NODE-DELTA [W-12]', cid: 'CID-9931', band: '4G LTE B5', dbm: -106, dist: '2.42 KM', angle: 305, radius: 0.90, color: 0xff1e42, hex: '#ff1e42', status: 'WEAK' }
+  ];
+
+  let lockedIndex = 0;
+  let currentDbm = -68;
+  let heading = 38;
+  let sweepSpeed = 0.032;
+  let audioEnabled = false;
+  let gyroEnabled = false;
+  let audioCtx = null;
+
+  const ledBar = document.getElementById('led-bar');
+  for (let i = 0; i < 12; i++) {
+    const seg = document.createElement('div');
+    seg.className = 'led-seg';
+    ledBar.appendChild(seg);
+  }
+
+  function renderNodeList() {
+    const list = document.getElementById('tower-list');
+    list.innerHTML = '';
+    nodesData.forEach((n, idx) => {
+      const card = document.createElement('div');
+      card.className = 'box-3d tower-item' + (idx === lockedIndex ? ' locked' : '');
+      card.style.borderLeft = `3px solid ${n.hex}`;
+      card.innerHTML = `
+        <div>
+          <div style="font-size:10.5px; font-weight:700; color:#fff;">${n.id}</div>
+          <div style="font-family:'JetBrains Mono'; font-size:8px; color:#7c93c4;">${n.band} • ${n.cid} • ${n.dist}</div>
+        </div>
+        <div style="text-align:right; font-family:'JetBrains Mono';">
+          <div style="font-size:11px; font-weight:800; color:${n.hex};">${n.dbm} dBm</div>
+          <div style="font-size:7.5px; color:#9ab0de;">AZ ${String(n.angle).padStart(3,'0')}°</div>
+        </div>
+      `;
+      card.onclick = () => {
+        lockedIndex = idx;
+        currentDbm = n.dbm;
+        heading = n.angle;
+        document.getElementById('az-slider').value = heading;
+        updateHeadingUI();
+        renderNodeList();
+        switchTab('radar');
+        triggerRadarSweep();
+      };
+      list.appendChild(card);
+    });
+  }
+  renderNodeList();
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.dock-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tabName).classList.add('active');
+    document.getElementById('dock-' + tabName).classList.add('active');
+  }
+
+  function playSonarBeep(freq = 880) {
+    if (!audioEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.65, audioCtx.currentTime + 0.09);
+      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.09);
+    } catch (e) {}
+  }
+
+  function toggleAudio() {
+    audioEnabled = !audioEnabled;
+    const btn = document.getElementById('btn-audio');
+    const wave = document.getElementById('audio-wave');
+    btn.classList.toggle('active', audioEnabled);
+    wave.setAttribute('opacity', audioEnabled ? '1' : '0.3');
+    if (audioEnabled) playSonarBeep(1040);
+  }
+
+  function toggleGyro() {
+    gyroEnabled = !gyroEnabled;
+    document.getElementById('btn-gyro').classList.toggle('active', gyroEnabled);
+    if (gyroEnabled && window.DeviceOrientationEvent) {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(() => {});
+      }
+      window.addEventListener('deviceorientation', (e) => {
+        if (!gyroEnabled || e.alpha === null) return;
+        heading = Math.round(360 - e.alpha) % 360;
+        document.getElementById('az-slider').value = heading;
+        updateHeadingUI();
+      });
+    }
+  }
+
+  const viewport = document.querySelector('.radar-viewport');
+  const canvas3d = document.getElementById('radar-canvas');
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(42, viewport.clientWidth / viewport.clientHeight, 0.1, 100);
+  camera.position.set(0, 6.4, 5.8);
+  camera.lookAt(0, -0.2, 0);
+
+  const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, antialias: true, alpha: true });
+  renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+  const radarGroup = new THREE.Group();
+  scene.add(radarGroup);
+
+  const outerFrame = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(6.6, 0.25, 6.6)),
+    new THREE.LineBasicMaterial({ color: 0x0095ff })
+  );
+  radarGroup.add(outerFrame);
+
+  const gridHelper = new THREE.GridHelper(6.4, 12, 0x0095ff, 0x132247);
+  gridHelper.position.y = 0.02;
+  radarGroup.add(gridHelper);
+
+  [1.0, 2.0, 3.0].forEach((r, i) => {
+    const ringGeo = new THREE.RingGeometry(r - 0.025, r + 0.025, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: i === 2 ? 0xff1e42 : (i === 1 ? 0x0095ff : 0x00ff66),
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.55
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    radarGroup.add(ring);
+  });
+
+  const northArrow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.22, 0.45, 4),
+    new THREE.MeshBasicMaterial({ color: 0xff1e42 })
+  );
+  northArrow.rotation.x = -Math.PI / 2;
+  northArrow.position.set(0, 0.15, -3.15);
+  radarGroup.add(northArrow);
+
+  const coreCube = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.28, 0.28),
+    new THREE.MeshBasicMaterial({ color: 0x0095ff, wireframe: true })
+  );
+  coreCube.position.y = 0.18;
+  radarGroup.add(coreCube);
+
+  const sweepGroup = new THREE.Group();
+  sweepGroup.position.y = 0.06;
+  radarGroup.add(sweepGroup);
+
+  const wedgeGeo = new THREE.CircleGeometry(3.05, 32, 0, Math.PI / 3.4);
+  const wedgeMat = new THREE.MeshBasicMaterial({
+    color: 0x00ff66,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide
+  });
+  const wedgeMesh = new THREE.Mesh(wedgeGeo, wedgeMat);
+  wedgeMesh.rotation.x = -Math.PI / 2;
+  sweepGroup.add(wedgeMesh);
+
+  const beamGeo = new THREE.BoxGeometry(3.05, 0.06, 0.05);
+  beamGeo.translate(1.525, 0, 0);
+  const beamMesh = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0x00ff66 }));
+  sweepGroup.add(beamMesh);
+
+  const blipMeshes = [];
+  nodesData.forEach((n, idx) => {
+    const rad = (n.angle - 90) * (Math.PI / 180);
+    const dist3d = n.radius * 3.0;
+    const bx = Math.cos(rad) * dist3d;
+    const bz = Math.sin(rad) * dist3d;
+
+    const blipHolder = new THREE.Group();
+    blipHolder.position.set(bx, 0, bz);
+
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(idx === 0 ? 0.22 : 0.16, 0),
+      new THREE.MeshBasicMaterial({ color: n.color })
+    );
+    crystal.position.y = 0.35;
+    blipHolder.add(crystal);
+
+    const stem = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.35, 0.04),
+      new THREE.MeshBasicMaterial({ color: n.color, transparent: true, opacity: 0.7 })
+    );
+    stem.position.y = 0.175;
+    blipHolder.add(stem);
+
+    const baseRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.22, 0.28, 4),
+      new THREE.MeshBasicMaterial({ color: n.color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    baseRing.rotation.x = -Math.PI / 2;
+    baseRing.position.y = 0.05;
+    blipHolder.add(baseRing);
+
+    radarGroup.add(blipHolder);
+    blipMeshes.push({ holder: blipHolder, crystal, baseRing, angle: n.angle, baseColor: n.color });
+  });
+
+  let isDragging = false;
+  let prevX = 0, prevY = 0;
+  let rotY = 0, tiltX = 0;
+
+  canvas3d.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    prevX = e.clientX;
+    prevY = e.clientY;
+  });
+  window.addEventListener('pointerup', () => isDragging = false);
+  window.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    rotY += (e.clientX - prevX) * 0.01;
+    tiltX = Math.max(-0.28, Math.min(0.35, tiltX + (e.clientY - prevY) * 0.006));
+    prevX = e.clientX;
+    prevY = e.clientY;
+  });
+
+  const azSlider = document.getElementById('az-slider');
+  function getCardinal(deg) {
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
+  function updateHeadingUI() {
+    const padded = String(heading).padStart(3, '0');
+    document.getElementById('az-val').textContent = padded + '°';
+    document.getElementById('hdg-readout').textContent = `HDG ${padded}° ${getCardinal(heading)}`;
+    rotY = -((heading - 38) * Math.PI) / 180;
+  }
+
+  azSlider.addEventListener('input', (e) => {
+    heading = parseInt(e.target.value, 10);
+    updateHeadingUI();
+  });
+
+  const scopeCanvas = document.getElementById('scope-canvas');
+  const sCtx = scopeCanvas.getContext('2d');
+  const waveHistory = new Array(48).fill(-68);
+
+  function drawScope() {
+    const w = scopeCanvas.width;
+    const h = scopeCanvas.height;
+    sCtx.clearRect(0, 0, w, h);
+
+    sCtx.strokeStyle = 'rgba(0, 149, 255, 0.14)';
+    sCtx.lineWidth = 1;
+    for (let x = 0; x < w; x += 22) {
+      sCtx.beginPath(); sCtx.moveTo(x, 0); sCtx.lineTo(x, h); sCtx.stroke();
+    }
+
+    const grad = sCtx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0, '#ff1e42');
+    grad.addColorStop(0.5, '#0095ff');
+    grad.addColorStop(1, '#00ff66');
+
+    sCtx.strokeStyle = grad;
+    sCtx.lineWidth = 2;
+    sCtx.beginPath();
+    waveHistory.forEach((val, i) => {
+      const x = (i / (waveHistory.length - 1)) * w;
+      const norm = Math.max(0, Math.min(1, (val + 115) / 65));
+      const y = h - 4 - norm * (h - 8);
+      if (i === 0) sCtx.moveTo(x, y);
+      else sCtx.lineTo(x, y);
+    });
+    sCtx.stroke();
+  }
+
+  function updateTelemetry() {
+    const locked = nodesData[lockedIndex];
+    const diff = Math.abs(((heading - locked.angle + 540) % 360) - 180);
+    const alignBonus = Math.round((1 - diff / 180) * 8);
+    const jitter = Math.floor(Math.random() * 4) - 1;
+    currentDbm = Math.max(-115, Math.min(-52, locked.dbm + alignBonus + jitter));
+
+    const asu = Math.max(1, Math.min(99, Math.round((currentDbm + 113) * 1.4)));
+    document.getElementById('dbm-num').textContent = currentDbm;
+    document.getElementById('asu-num').textContent = asu;
+    document.getElementById('target-lock-name').textContent = locked.id;
+    document.getElementById('radar-dist').innerHTML = `DIST: <strong>${locked.dist}</strong>`;
+    document.getElementById('val-cell').textContent = locked.cid;
+
+    const snr = ((currentDbm + 100) * 0.62).toFixed(1);
+    document.getElementById('val-snr').textContent = (snr >= 0 ? '+' : '') + snr + ' dB';
+
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn) {
+      const eff = (conn.effectiveType || '4g').toUpperCase();
+      document.getElementById('net-carrier').textContent = `BAND: ${locked.band} // ${eff}`;
+      if (conn.downlink) {
+        document.getElementById('val-down').textContent = conn.downlink.toFixed(1) + ' Mbps';
+      }
+    } else {
+      document.getElementById('net-carrier').textContent = `BAND: ${locked.band}`;
+    }
+
+    const dbmEl = document.getElementById('dbm-num');
+    const badge = document.getElementById('quality-badge');
+    if (currentDbm >= -75) {
+      dbmEl.style.color = 'var(--rgb-green)';
+      badge.textContent = 'OPTIMAL LOCK';
+      badge.style.color = 'var(--rgb-green)';
+      badge.style.borderColor = 'var(--rgb-green)';
+      badge.style.background = 'rgba(0, 255, 102, 0.14)';
+    } else if (currentDbm >= -92) {
+      dbmEl.style.color = 'var(--rgb-blue)';
+      badge.textContent = 'MODERATE LINK';
+      badge.style.color = 'var(--rgb-blue)';
+      badge.style.borderColor = 'var(--rgb-blue)';
+      badge.style.background = 'rgba(0, 149, 255, 0.14)';
+    } else {
+      dbmEl.style.color = 'var(--rgb-red)';
+      badge.textContent = 'WEAK SIGNAL';
+      badge.style.color = 'var(--rgb-red)';
+      badge.style.borderColor = 'var(--rgb-red)';
+      badge.style.background = 'rgba(255, 30, 66, 0.16)';
+    }
+
+    const activeCount = Math.max(1, Math.min(12, Math.round(((currentDbm + 115) / 63) * 12)));
+    const segs = ledBar.children;
+    for (let i = 0; i < 12; i++) {
+      segs[i].className = 'led-seg';
+      if (i < activeCount) {
+        if (i < 4) segs[i].classList.add('on-red');
+        else if (i < 8) segs[i].classList.add('on-blue');
+        else segs[i].classList.add('on-green');
+      }
+    }
+
+    waveHistory.push(currentDbm);
+    waveHistory.shift();
+    drawScope();
+  }
+
+  async function measureRealPing() {
+    const start = performance.now();
+    try {
+      await fetch(window.location.href, { method: 'HEAD', cache: 'no-store' });
+      const ms = Math.max(8, Math.round(performance.now() - start));
+      document.getElementById('val-ping').textContent = ms + ' ms';
+      document.getElementById('jitter-val').textContent = `JITTER: ${(Math.random() * 2.4 + 0.6).toFixed(1)}ms`;
+    } catch (e) {
+      const simMs = Math.max(14, Math.round(135 + currentDbm));
+      document.getElementById('val-ping').textContent = simMs + ' ms';
+    }
+  }
+
+  function triggerRadarSweep() {
+    const btnTxt = document.getElementById('scan-btn-txt');
+    btnTxt.textContent = 'SWEEPING 360° SECTOR...';
+    sweepSpeed = 0.14;
+    playSonarBeep(920);
+    measureRealPing();
+    setTimeout(() => {
+      sweepSpeed = 0.032;
+      btnTxt.textContent = 'INITIATE 3D RADAR SWEEP';
+      playSonarBeep(1240);
+    }, 1100);
+  }
+
+  function runRecalibration() {
+    const log = document.getElementById('diag-log');
+    log.innerHTML += `<br>> [SCAN] PURGING RF CACHE...`;
+    measureRealPing();
+    setTimeout(() => {
+      log.innerHTML += `<br>> [LOCK] BEST SECTOR: ${nodesData[lockedIndex].id} (${currentDbm} dBm)`;
+      log.scrollTop = log.scrollHeight;
+      playSonarBeep(1180);
+    }, 500);
+  }
+
+  let sweepAngle = 0;
+  let lastPingBlip = -1;
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    sweepAngle = (sweepAngle + sweepSpeed) % (Math.PI * 2);
+    sweepGroup.rotation.y = -sweepAngle;
+
+    radarGroup.rotation.y += (rotY - radarGroup.rotation.y) * 0.12;
+    radarGroup.rotation.x += (tiltX - radarGroup.rotation.x) * 0.12;
+
+    coreCube.rotation.y += 0.02;
+    coreCube.rotation.x += 0.01;
+
+    const sweepDeg = (sweepAngle * 180) / Math.PI;
+    blipMeshes.forEach((b, idx) => {
+      b.crystal.rotation.y += 0.04;
+      const targetDeg = (b.angle + 270) % 360;
+      const delta = Math.abs(((sweepDeg - targetDeg + 540) % 360) - 180);
+      if (delta < 14) {
+        b.crystal.scale.setScalar(1.45);
+        b.baseRing.scale.setScalar(1.5);
+        if (idx === lockedIndex && lastPingBlip !== idx) {
+          playSonarBeep(1320);
+          lastPingBlip = idx;
+        }
+      } else {
+        b.crystal.scale.lerp(new THREE.Vector3(1, 1, 1), 0.12);
+        b.baseRing.scale.lerp(new THREE.Vector3(1, 1, 1), 0.12);
+        if (idx === lockedIndex && delta > 45) lastPingBlip = -1;
+      }
+    });
+
+    renderer.render(scene, camera);
+  }
+
+  updateTelemetry();
+  measureRealPing();
+  setInterval(updateTelemetry, 1200);
+  setInterval(measureRealPing, 4000);
+  animate();
+</script>
+</body>
+</html>
