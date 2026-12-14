@@ -1,0 +1,14 @@
+{
+  "name": "sig3d-radar-os",
+  "version": "1.0.0",
+  "description": "SIG-3D Radar OS Signal Meter",
+  "main": "index.html",
+  "scripts": {
+    "build": "echo 'Static build ready'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  }
+}
